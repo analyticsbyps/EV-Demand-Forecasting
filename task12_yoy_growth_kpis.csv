@@ -1,0 +1,4 @@
+year,total_sessions,total_revenue,total_customers,total_stations,avg_revenue_per_session,total_sessions_growth_pct,total_revenue_growth_pct,total_customers_growth_pct,total_stations_growth_pct
+2022,40640,1028771.8,7669,8,25.31,,,,
+2023,86132,2587773.92,5977,17,30.04,111.94,151.54,-22.06,112.5
+2024,167252,4554554.4,6000,33,27.23,94.18,76.0,0.38,94.12
