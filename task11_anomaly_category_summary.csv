@@ -1,0 +1,6 @@
+anomaly_category,flagged_sessions,avg_duration,avg_energy,avg_price,avg_total_cost
+High Energy Consumption,6,25.0,80.0,0.67,53.87
+High Transaction Cost,1129,18.7,72.92,0.7,50.94
+Other Unusual Behaviour,1939,27.53,54.81,0.62,33.3
+Short Duration + High Energy,2320,20.52,79.83,0.64,50.76
+Unusual Charging Time,487,30.45,53.26,0.54,28.62

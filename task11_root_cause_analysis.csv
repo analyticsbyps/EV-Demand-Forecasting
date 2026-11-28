@@ -1,0 +1,17 @@
+analysis_type,segment,total_sessions,flagged_sessions,anomaly_percentage
+Charger Type,DC_150kW,96977,790,0.81
+Charger Type,DC_300kW,60226,4489,7.45
+Charger Type,DC_50kW,136821,602,0.44
+User Type,delivery,73339,1513,2.06
+User Type,fleet,73696,1430,1.94
+User Type,public,73754,1455,1.97
+User Type,taxi,73235,1483,2.02
+Station Region,London,40760,1075,2.64
+Station Region,Midlands,50598,1367,2.7
+Station Region,North East,30439,661,2.17
+Station Region,North West,65789,1004,1.53
+Station Region,Scotland,20242,284,1.4
+Station Region,South East,25168,320,1.27
+Station Region,South West,30401,851,2.8
+Station Region,Wales,10159,32,0.31
+Station Region,Yorkshire & Humber,20468,287,1.4

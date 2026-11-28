@@ -1,143 +1,174 @@
+
 import streamlit as st
 import pandas as pd
-import numpy as np
 import matplotlib.pyplot as plt
+import os
 
 st.set_page_config(
-    page_title="EV Demand Forecast",
+    page_title="EV Anomaly Detection Dashboard",
     page_icon="⚡",
     layout="wide"
 )
 
-st.title("⚡ EV Charging Demand Forecast")
-st.subheader("Demand Forecasting and Analytics Dashboard")
+st.title("⚡ EV Charging Anomaly Detection Dashboard")
+st.markdown("Monitor unusual EV charging sessions and investigate potential misuse.")
 
-st.markdown("---")
-daily_data = pd.read_csv("cleaned_daily_demand.csv")
-model_comparison = pd.read_csv("model_comparison.csv")
-forecast_summary = pd.read_csv("forecast_summary.csv")
-xgb_forecast = pd.read_csv("final_365_day_forecast.csv")
-daily_data["date"] = pd.to_datetime(daily_data["date"])
-xgb_forecast["date"] = pd.to_datetime(xgb_forecast["date"])
+DATA_FOLDER = os.path.dirname(os.path.abspath(__file__))
 
-st.success("Datasets loaded successfully!")
+df = pd.read_csv(os.path.join(DATA_FOLDER, "anomaly_data.csv"))
+flagged = pd.read_csv(os.path.join(DATA_FOLDER, "task11_flagged_sessions.csv"))
+categories = pd.read_csv(os.path.join(DATA_FOLDER, "task11_anomaly_category_summary.csv"))
+root_cause = pd.read_csv(os.path.join(DATA_FOLDER, "task11_root_cause_analysis.csv"))
 
-st.markdown("### 📊 Key Performance Indicators")
+# Sidebar filters
+st.sidebar.header("Dashboard Filters")
 
-total_demand = daily_data["demand_kwh"].sum()
-avg_demand = daily_data["demand_kwh"].mean()
-peak_demand = daily_data["demand_kwh"].max()
-forecast_30_total = xgb_forecast.head(30)["predicted_demand"].sum()
-
-col1, col2, col3, col4 = st.columns(4)
-
-col1.metric("Total Historical Demand", f"{total_demand:,.0f} kWh")
-col2.metric("Average Daily Demand", f"{avg_demand:,.0f} kWh")
-col3.metric("Peak Daily Demand", f"{peak_demand:,.0f} kWh")
-col4.metric("Next 30 Days Forecast", f"{forecast_30_total:,.0f} kWh")
-
-st.markdown("---")
-st.markdown("### 🔮 Demand Forecast")
-
-forecast_period = st.selectbox(
-    "Select Forecast Period",
-    ["30 Days", "90 Days", "365 Days"]
+regions = st.sidebar.multiselect(
+    "Station Region",
+    sorted(df["station_region"].dropna().unique()),
+    default=sorted(df["station_region"].dropna().unique())
 )
 
-if forecast_period == "30 Days":
-    selected_forecast = xgb_forecast.head(30)
-
-elif forecast_period == "90 Days":
-    selected_forecast = xgb_forecast.head(90)
-
-else:
-    selected_forecast = xgb_forecast.head(365)
-
-
-fig, ax = plt.subplots(figsize=(12, 5))
-
-ax.plot(
-    selected_forecast["date"],
-    selected_forecast["predicted_demand"],
-    marker=".",
-    label="Predicted Demand"
+chargers = st.sidebar.multiselect(
+    "Charger Type",
+    sorted(df["charger_type"].dropna().unique()),
+    default=sorted(df["charger_type"].dropna().unique())
 )
 
-ax.set_title(f"EV Demand Forecast - {forecast_period}")
-ax.set_xlabel("Date")
-ax.set_ylabel("Demand (kWh)")
-ax.grid(True)
-ax.legend()
-
-plt.xticks(rotation=45)
-plt.tight_layout()
-
-st.pyplot(fig)
-
-st.markdown("---")
-st.markdown("### 📈 Historical Demand Trend")
-
-fig2, ax2 = plt.subplots(figsize=(12, 5))
-
-ax2.plot(
-    daily_data["date"],
-    daily_data["demand_kwh"],
-    label="Historical Demand"
+users = st.sidebar.multiselect(
+    "User Type",
+    sorted(df["user_type"].dropna().unique()),
+    default=sorted(df["user_type"].dropna().unique())
 )
 
-ax2.set_title("Daily EV Charging Demand")
-ax2.set_xlabel("Date")
-ax2.set_ylabel("Demand (kWh)")
-ax2.grid(True)
-ax2.legend()
+filtered = df[
+    df["station_region"].isin(regions) &
+    df["charger_type"].isin(chargers) &
+    df["user_type"].isin(users)
+]
 
-plt.tight_layout()
+filtered_flagged = filtered[filtered["is_anomaly"] == 1]
 
-st.pyplot(fig2)
+# KPI metrics
+st.subheader("Key Performance Indicators")
 
-st.markdown("---")
-st.markdown("### 🤖 Forecast Model Comparison")
+total = len(filtered)
+anomalies = len(filtered_flagged)
+normal = total - anomalies
+rate = (anomalies / total * 100) if total else 0
 
-fig3, ax3 = plt.subplots(figsize=(8, 5))
+c1, c2, c3, c4 = st.columns(4)
 
-ax3.bar(
-    model_comparison["Model"],
-    model_comparison["MAPE (%)"]
+c1.metric("Total Sessions", f"{total:,}")
+c2.metric("Normal Sessions", f"{normal:,}")
+c3.metric("Flagged Sessions", f"{anomalies:,}")
+c4.metric("Anomaly Rate", f"{rate:.2f}%")
+
+st.divider()
+
+# Charts
+left, right = st.columns(2)
+
+with left:
+    st.subheader("Normal vs Anomalous Sessions")
+    fig, ax = plt.subplots()
+    ax.bar(
+        ["Normal", "Anomalous"],
+        [normal, anomalies]
+    )
+    ax.set_ylabel("Number of Sessions")
+    st.pyplot(fig)
+    plt.close(fig)
+
+with right:
+    st.subheader("Anomaly Categories")
+    category_counts = (
+        filtered_flagged["anomaly_category"]
+        .value_counts()
+    )
+    fig, ax = plt.subplots()
+    category_counts.plot(kind="bar", ax=ax)
+    ax.set_ylabel("Number of Sessions")
+    ax.set_xlabel("Category")
+    plt.xticks(rotation=25, ha="right")
+    fig.tight_layout()
+    st.pyplot(fig)
+    plt.close(fig)
+
+st.divider()
+
+# Charger analysis
+st.subheader("Anomalies by Charger Type")
+
+charger_analysis = filtered.groupby("charger_type").agg(
+    total_sessions=("session_id", "count"),
+    flagged_sessions=("is_anomaly", "sum")
 )
 
-ax3.set_title("Model Accuracy Comparison (MAPE)")
-ax3.set_xlabel("Forecasting Model")
-ax3.set_ylabel("MAPE (%)")
-ax3.grid(axis="y", alpha=0.3)
+charger_analysis["anomaly_percentage"] = (
+    charger_analysis["flagged_sessions"] /
+    charger_analysis["total_sessions"] * 100
+).round(2)
 
-plt.tight_layout()
+st.dataframe(charger_analysis, use_container_width=True)
 
-st.pyplot(fig3)
+# Regional analysis
+st.subheader("Anomalies by Region")
 
-st.markdown("---")
-st.markdown("### 💡 Business Insights")
+region_analysis = filtered.groupby("station_region").agg(
+    total_sessions=("session_id", "count"),
+    flagged_sessions=("is_anomaly", "sum")
+)
 
-st.markdown("""
-**Monthly Patterns**
-- May recorded the highest aggregated monthly demand.
-- February recorded the lowest aggregated monthly demand.
-- Monthly demand was relatively consistent across the observed period.
+region_analysis["anomaly_percentage"] = (
+    region_analysis["flagged_sessions"] /
+    region_analysis["total_sessions"] * 100
+).round(2)
 
-**Weekly Patterns**
-- Tuesday recorded the highest aggregated demand.
-- Weekend demand was lower than weekday demand.
-- Weekday demand patterns may help operators plan staffing and capacity.
+st.dataframe(region_analysis, use_container_width=True)
 
-**Hourly Patterns**
-- 10 AM recorded the highest aggregated hourly demand.
-- Demand was particularly high between 10 AM and 2 PM.
-- Evening and nighttime demand was comparatively lower.
+# Flagged session table
+st.divider()
+st.subheader("Flagged Charging Sessions")
 
-**Forecasting**
-- XGBoost achieved the lowest RMSE and MAPE among the three evaluated models.
-- The forecast can support capacity planning and energy procurement decisions.
-""")
+st.caption(
+    "These sessions are unusual candidates for review, not confirmed fraud."
+)
 
-st.markdown("---")
+display_columns = [
+    "session_id",
+    "customer_id",
+    "station_id",
+    "charger_type",
+    "user_type",
+    "station_region",
+    "session_duration_minutes",
+    "energy_kwh",
+    "price_per_kwh",
+    "total_cost",
+    "anomaly_score",
+    "anomaly_category"
+]
 
-st.caption("EV Charging Demand Forecasting | CadetX PowerGrid EV Analytics Programme")
+st.dataframe(
+    filtered_flagged[display_columns].sort_values(
+        "anomaly_score"
+    ),
+    use_container_width=True
+)
+
+# Download
+csv = filtered_flagged.to_csv(index=False).encode("utf-8")
+
+st.download_button(
+    "Download Filtered Flagged Sessions",
+    data=csv,
+    file_name="filtered_flagged_sessions.csv",
+    mime="text/csv"
+)
+
+st.info(
+    "The Isolation Forest model flags unusual charging patterns. "
+    "Flagged sessions require manual investigation and should not "
+    "be treated as confirmed fraud."
+)
